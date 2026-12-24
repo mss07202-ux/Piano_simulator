@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>リハーサル室1 ピアノ位置シミュレーター</title>
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+</style>
+<style>
+  :root{
+    --bg:#eef0f2; --panel:#ffffff; --panel2:#f4f6f8; --ink:#1c2430; --sub:#5b6774;
+    --line:#d5dbe2; --accent:#14508c; --accent-ink:#ffffff; --accent-soft:#e3edf7;
+    --warn-bg:#fdecec; --warn-ink:#9c1c1c; --caution-bg:#fff4d6; --caution-ink:#7a5a00;
+    --ok-bg:#e6f4ea; --ok-ink:#1e6b34; --chip:#eef2f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10161e; --panel:#182130; --panel2:#1e2939; --ink:#e8edf3; --sub:#9fb0c1;
+      --line:#2c3a4d; --accent:#4f9be0; --accent-ink:#0b1622; --accent-soft:#1d3350;
+      --warn-bg:#3d1d1d; --warn-ink:#ffb4b4; --caution-bg:#3a3013; --caution-ink:#ffd97a;
+      --ok-bg:#173325; --ok-ink:#8fe0ab; --chip:#223146;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+    -webkit-text-size-adjust:100%}
+  main{max-width:1240px;margin:0 auto;padding:14px 14px 28px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:2px 2px 12px}
+  h1{font-size:1.28rem;margin:0;letter-spacing:.02em}
+  .piano-chip{background:var(--ink);color:var(--bg);border-radius:999px;padding:5px 13px;font-size:.85rem;font-weight:700}
+  @media (prefers-color-scheme: dark){.piano-chip{background:#e8edf3;color:#10161e}}
+  .head-sub{color:var(--sub);font-size:.86rem}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .diagram-wrap{position:relative;background:#fdfdfa;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    color-scheme:light;forced-color-adjust:none}
+  svg#plan{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+    color-scheme:light;forced-color-adjust:none}
+  .zoom-bar{display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px}
+  .zoom-bar button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font-size:1.05rem;font-weight:700;cursor:pointer;padding:0}
+  .zoom-bar button.wide{width:auto;padding:0 12px;font-size:.85rem}
+  .hint{color:var(--sub);font-size:.83rem;margin:9px 2px 0;line-height:1.55}
+  .status{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:.92rem;font-weight:700;line-height:1.5}
+  .status.ok{background:var(--ok-bg);color:var(--ok-ink)}
+  .status.caution{background:var(--caution-bg);color:var(--caution-ink)}
+  .status.warn{background:var(--warn-bg);color:var(--warn-ink)}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .side h2{font-size:.95rem;margin:0 0 10px}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .readout .cell{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .readout .k{font-size:.74rem;color:var(--sub);font-weight:700}
+  .readout .v{font-size:1.12rem;font-weight:800;margin-top:1px;font-variant-numeric:tabular-nums}
+  .readout .v small{font-size:.78rem;font-weight:700;color:var(--sub)}
+  .walls{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:.9rem;margin-top:10px}
+  .walls div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0}
+  .walls b{font-variant-numeric:tabular-nums}
+  .walls .neg{color:var(--warn-ink)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:8px}
+  button.act{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;
+    padding:8px 13px;font-size:.9rem;font-weight:700;cursor:pointer;min-height:40px}
+  button.act:active{transform:translateY(1px)}
+  button.act.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.act[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  @media (prefers-color-scheme: dark){button.act[aria-pressed="true"]{color:#bcd9f5}}
+  .preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .preset-grid button{text-align:left;line-height:1.35}
+  .preset-grid small{display:block;font-weight:400;color:var(--sub);font-size:.76rem}
+  .field-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  label.field{display:block;font-size:.76rem;font-weight:700;color:var(--sub)}
+  label.field input{width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:9px;
+    background:var(--panel);color:var(--ink);font-size:1rem;font-variant-numeric:tabular-nums;min-height:42px}
+  input[type="range"]{width:100%;height:40px;accent-color:var(--accent);margin:0}
+  .nudge{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center}
+  .nudge button{height:46px;font-size:1.1rem;padding:0}
+  .nudge .spacer{visibility:hidden}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:8px}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:var(--panel2);color:var(--ink);padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px;font-size:.9rem}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+  .seg-label{font-size:.8rem;font-weight:700;color:var(--sub);align-self:center;margin-right:2px}
+  .notes{color:var(--sub);font-size:.8rem;line-height:1.65;margin:0;padding-left:1.15em}
+  .notes li{margin:2px 0}
+  #pianoG{cursor:grab}
+  #pianoG:active{cursor:grabbing}
+  #rotHandle{cursor:grab}
+  .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(20px);background:#1c2430;color:#fff;padding:10px 18px;border-radius:999px;
+    font-size:.9rem;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:10;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media print{
+    body{background:#fff} .side,.zoom-bar,.hint{display:none}
+    .layout{grid-template-columns:1fr} .card{border:0;padding:0}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>リハーサル室1　ピアノ位置</h1>
+    <span class="piano-chip">ヤマハ S6X　#6522153</span>
+    <span class="head-sub">セミコンサートピアノ（奥行212cm × 幅154cm）／部屋 17.12m × 9.22m・約159㎡</span>
+  </header>
+
+  <div class="layout">
+    <section class="card" aria-label="平面図">
+      <div class="zoom-bar">
+        <button type="button" id="zoomOut" aria-label="縮小">−</button>
+        <button type="button" id="zoomIn" aria-label="拡大">＋</button>
+        <button type="button" id="zoomReset" class="wide">全体</button>
+      </div>
+      <div class="diagram-wrap">
+        <svg id="plan" viewBox="-1.55 -1.75 21.95 13.35" role="img" aria-label="リハーサル室1平面図とピアノ配置">
+          <defs>
+            <pattern id="mirrorHatch" width=".42" height=".42" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width=".42" height=".42" fill="#dceef5"/><rect width=".14" height=".42" fill="#9fc9dc"/>
+            </pattern>
+          </defs>
+
+          <rect x="-1.55" y="-1.75" width="21.95" height="13.35" fill="#fdfdfa"/>
+
+          <!-- dimension: depth (left) -->
+          <g stroke="#8a94a0" stroke-width=".035" fill="#5b6774" font-family="sans-serif">
+            <line x1="-.62" y1="0" x2="-.62" y2="9.22"/>
+            <line x1="-.78" y1="0" x2="-.46" y2="0"/><line x1="-.78" y1="9.22" x2="-.46" y2="9.22"/>
+            <text x="-.86" y="4.61" font-size=".52" stroke="none" text-anchor="middle" transform="rotate(-90 -.86 4.61)">9.22m</text>
+            <!-- dimension: width (bottom) -->
+            <line x1="0" y1="10.82" x2="17.12" y2="10.82"/>
+            <line x1="0" y1="10.66" x2="0" y2="10.98"/><line x1="17.12" y1="10.66" x2="17.12" y2="10.98"/>
+            <text x="8.56" y="11.36" font-size=".52" stroke="none" text-anchor="middle">17.12m</text>
+          </g>
+
+          <!-- floor + panel/mirror guide grid -->
+          <rect x="0" y="0" width="17.12" height="9.22" fill="#f8f6f0"/>
+          <g id="gridLines"></g>
+          <!-- entrance strip (right of the mirror): line level with the top of the 前室 doors -->
+          <line x1="14.88" y1=".83" x2="16.88" y2=".83" stroke="#8a94a0" stroke-width=".05"/>
+
+          <!-- mirror wall (top, 14.88m = 8 mirrors of 1.86m) -->
+          <rect x="0" y="0" width="14.88" height=".30" fill="url(#mirrorHatch)"/>
+          <g id="mirrorTicks" stroke="#33667c" stroke-width=".045"></g>
+          <line x1="0" y1=".30" x2="14.88" y2=".30" stroke="#6fa8bf" stroke-width=".05"/>
+          <!-- room name and wall-surface labels sit outside the room, in the
+               drawing margin above the top wall, so no text covers the
+               piano area inside -->
+          <text x=".28" y="-.48" font-size=".5" fill="#33667c" font-family="sans-serif" font-weight="bold">鏡面 14.88m（8枚）</text>
+          <text x="14.88" y="-.48" font-size=".62" fill="#4a4436" font-family="sans-serif" font-weight="bold" text-anchor="end">リハーサル室Ⅰ　約159㎡</text>
+
+          <!-- glass wall segment (bottom) -->
+          <rect x="6.9" y="8.92" width="3.5" height=".30" fill="#dceef5"/>
+          <line x1="6.9" y1="8.92" x2="10.4" y2="8.92" stroke="#6fa8bf" stroke-width=".05"/>
+          <text x="8.65" y="9.92" font-size=".44" fill="#33667c" font-family="sans-serif" text-anchor="middle">ガラス面（ロールスクリーン）</text>
+
+          <!-- walls, as in the 利用計画書「ピアノ位置」plan and guide P32:
+               the 前室 sticks out east of the room's right wall, near the top.
+               Both its double doors (room side and corridor side) swing east. -->
+          <g fill="#26292e">
+            <rect x="-.22" y="-.22" width=".22" height="9.66"/><!-- left wall -->
+            <rect x="-.22" y="-.22" width="19.24" height=".22"/><!-- top wall, extending past the 前室 -->
+            <rect x="-.22" y="9.22" width="16.19" height=".22"/><!-- bottom wall, ending at the bottom-right entrance opening (x=15.97) -->
+            <rect x="17.12" y="2.73" width=".38" height="7.82"/><!-- right wall below the 前室, continuing past the bottom-right door -->
+            <rect x="15.75" y="9.22" width=".22" height="1.33"/><!-- west side of the passage below the bottom-right door -->
+            <rect x="16.88" y="0" width=".50" height=".83"/><!-- wall drop at the top of the entrance strip -->
+            <rect x="17.38" y=".57" width="1.64" height=".26"/><!-- 前室 north wall -->
+            <rect x="17.12" y="2.73" width="1.90" height=".26"/><!-- 前室 south wall -->
+          </g>
+
+          <!-- 前室 / entrance: the real entrance is the double door on the
+               outer (corridor) side of the 前室, opening east -->
+          <g font-family="sans-serif">
+            <rect x="17.12" y=".83" width="1.51" height="1.90" fill="#ffffff"/>
+            <!-- corridor side in front of the entrance door -->
+            <rect x="18.63" y=".83" width="1.45" height="1.90" fill="#e3edf7"/>
+            <!-- 前室 doors measured from the guide P32 plan: against the
+                 17.12m dimension line, each double-door opening is about
+                 1.90m wide (leaves about .95m each) and the two door
+                 planes are about 1.51m apart. Both pairs swing east, as
+                 drawn in the guide. Strokes are kept heavy and the swing
+                 sectors lightly filled so the doors read on a phone. -->
+            <path d="M17.12 .83 L18.07 .83 A.95 .95 0 0 1 17.12 1.78 Z" fill="#e8e4d8"/>
+            <path d="M17.12 2.73 L18.07 2.73 A.95 .95 0 0 0 17.12 1.78 Z" fill="#e8e4d8"/>
+            <path d="M18.63 .83 L19.58 .83 A.95 .95 0 0 1 18.63 1.78 Z" fill="#cfe0f2"/>
+            <path d="M18.63 2.73 L19.58 2.73 A.95 .95 0 0 0 18.63 1.78 Z" fill="#cfe0f2"/>
+            <g fill="none" stroke="#26292e" stroke-width=".10">
+              <line x1="17.12" y1=".83" x2="17.12" y2="2.73"/>
+              <line x1="17.12" y1=".83" x2="18.07" y2=".83"/>
+              <line x1="17.12" y1="2.73" x2="18.07" y2="2.73"/>
+              <path d="M17.12 1.78 A.95 .95 0 0 0 18.07 .83"/>
+              <path d="M17.12 1.78 A.95 .95 0 0 1 18.07 2.73"/>
+            </g>
+            <g fill="none" stroke="#14508c" stroke-width=".10">
+              <line x1="18.63" y1=".83" x2="18.63" y2="2.73"/>
+              <line x1="18.63" y1=".83" x2="19.58" y2=".83"/>
+              <line x1="18.63" y1="2.73" x2="19.58" y2="2.73"/>
+              <path d="M18.63 1.78 A.95 .95 0 0 0 19.58 .83"/>
+              <path d="M18.63 1.78 A.95 .95 0 0 1 19.58 2.73"/>
+            </g>
+            <text x="17.88" y="1.78" font-size=".46" fill="#26292e" text-anchor="middle" dominant-baseline="central" font-weight="bold" paint-order="stroke" stroke="#ffffff" stroke-width=".14">前室</text>
+            <!-- すのこ・靴箱 (two, stacked vertically) along the right wall, upper half below the 前室 -->
+            <text x="15.65" y="5.12" font-size=".46" fill="#5c5138" text-anchor="middle" font-weight="bold">すのこ</text>
+            <text x="15.65" y="5.58" font-size=".46" fill="#5c5138" text-anchor="middle" font-weight="bold">靴箱</text>
+            <rect x="16.42" y="3.56" width=".70" height="1.80" fill="#e9e2cf" stroke="#8a7f63" stroke-width=".05"/>
+            <rect x="16.42" y="5.36" width=".70" height="1.80" fill="#e9e2cf" stroke="#8a7f63" stroke-width=".05"/>
+            <g stroke="#b3a888" stroke-width=".03">
+              <line x1="16.52" y1="3.56" x2="16.52" y2="7.16"/><line x1="16.62" y1="3.56" x2="16.62" y2="7.16"/>
+              <line x1="16.72" y1="3.56" x2="16.72" y2="7.16"/><line x1="16.82" y1="3.56" x2="16.82" y2="7.16"/>
+              <line x1="16.92" y1="3.56" x2="16.92" y2="7.16"/><line x1="17.02" y1="3.56" x2="17.02" y2="7.16"/>
+              <line x1="16.42" y1="4.98" x2="17.12" y2="4.98"/>
+              <line x1="16.42" y1="6.78" x2="17.12" y2="6.78"/>
+            </g>
+            <text x="15.55" y="8.85" font-size=".48" fill="#6f6450" text-anchor="middle" font-weight="bold">入口側</text>
+          </g>
+
+          <!-- bottom-right entrance, measured from the guide P32 plan:
+               against the 17.12m dimension line this is a single door
+               leaf about 1.15m wide (not a pair of small leaves), hinged
+               at the right wall and swinging south into the passage
+               below the room, as drawn in the guide. -->
+          <g font-family="sans-serif">
+            <rect x="15.97" y="9.22" width="1.15" height="1.33" fill="#e3edf7"/>
+            <rect x="15.97" y="9.22" width="1.15" height=".22" fill="#cfd4da"/>
+            <path d="M17.12 9.22 L15.97 9.22 A1.15 1.15 0 0 0 17.12 10.37 Z" fill="#cfe0f2"/>
+            <g fill="none" stroke="#14508c" stroke-width=".10">
+              <line x1="15.97" y1="9.22" x2="17.12" y2="9.22"/>
+              <line x1="17.12" y1="9.22" x2="17.12" y2="10.37"/>
+              <path d="M15.97 9.22 A1.15 1.15 0 0 0 17.12 10.37"/>
+            </g>
+          </g>
+
+          <!-- vertical divider at the right end of the 14.88m mirror wall,
+               separating the panel/mirror grid from the entrance-side area -->
+          <line x1="14.88" y1="0" x2="14.88" y2="9.22" stroke="#4c565f" stroke-width=".08"/>
+
+          <!-- piano + bench (moves together) -->
+          <g id="pianoG">
+            <!-- bench: plain rectangle -->
+            <g id="benchG">
+              <rect x="-.46" y="1.24" width=".92" height=".35" rx=".04" fill="#6b5a48" stroke="#26292e" stroke-width=".035"/>
+            </g>
+            <!-- piano: flat top-down shape, keyboard only -->
+            <path id="pianoBody" fill="#17191d" stroke="#000000" stroke-width=".04" stroke-linejoin="round"/>
+            <!-- fallboard band above the keys -->
+            <rect x="-.73" y=".63" width="1.46" height=".12" fill="#3a4048"/>
+            <line x1="-.73" y1=".63" x2=".73" y2=".63" stroke="#6b7684" stroke-width=".025"/>
+            <!-- red felt strip -->
+            <rect x="-.73" y=".75" width="1.46" height=".03" fill="#b03030"/>
+            <!-- keyboard: normal-depth band; white/black keys are shown
+                 by their dividing lines, not by making the band thicker -->
+            <rect x="-.73" y=".78" width="1.46" height=".26" fill="#ffffff" stroke="#17191d" stroke-width=".03"/>
+            <g id="keys"></g>
+            <!-- footprint guide -->
+            <rect id="footprint" x="-.77" y="-1.06" width="1.54" height="2.12" fill="none"
+                  stroke="#c0392b" stroke-width=".035" stroke-dasharray=".16 .11" opacity="0"/>
+            <!-- rotate handle -->
+            <g id="rotHandle">
+              <line x1="0" y1="-1.06" x2="0" y2="-1.62" stroke="#14508c" stroke-width=".045" stroke-dasharray=".12 .09"/>
+              <circle cx="0" cy="-1.86" r=".30" fill="#14508c" stroke="#ffffff" stroke-width=".05"/>
+              <text x="0" y="-1.86" font-size=".36" fill="#ffffff" font-family="sans-serif" text-anchor="middle" dominant-baseline="central">↻</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <p class="hint">ピアノ（椅子も一緒）をドラッグで移動、青い <b>↻</b> ハンドルをドラッグで回転できます。図面は縮尺どおりで、格子線は利用計画書の図面と同じ、壁面パネルと鏡の区切りが分かるガイド線です（横8列＝鏡8枚分、縦11段）。ピアノの占有寸法は実寸 212cm × 154cm です。拡大すると細かい位置合わせがしやすくなります（背景ドラッグで表示位置を移動）。</p>
+      <div class="status ok" id="status" role="status"></div>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-label="現在の位置">
+        <h2>現在の位置（ピアノ中心）</h2>
+        <div class="readout">
+          <div class="cell"><div class="k">左壁から</div><div class="v" id="roX">–</div></div>
+          <div class="cell"><div class="k">鏡面（上壁）から</div><div class="v" id="roY">–</div></div>
+          <div class="cell"><div class="k">鍵盤の向き</div><div class="v" id="roDir">–</div></div>
+          <div class="cell"><div class="k">角度</div><div class="v" id="roAng">–</div></div>
+        </div>
+        <div class="walls" id="walls"></div>
+      </section>
+
+      <section class="card" aria-label="参考配置">
+        <h2>参考配置</h2>
+        <div class="preset-grid">
+          <button type="button" class="act preset" data-x="7.44" data-y="1.45" data-a="0">鏡面前・中央<small>鍵盤は下向き</small></button>
+          <button type="button" class="act preset" data-x="7.44" data-y="4.61" data-a="0">部屋の中央<small>鏡面の中央・鍵盤は下向き</small></button>
+          <button type="button" class="act preset" data-x="1.65" data-y="4.61" data-a="-90">左壁際<small>鍵盤は右向き</small></button>
+          <button type="button" class="act preset" data-x="13.05" data-y="4.61" data-a="90">入口側（右）<small>鍵盤は左向き</small></button>
+          <button type="button" class="act preset" data-x="7.44" data-y="7.45" data-a="180">下壁際<small>鍵盤は鏡面向き</small></button>
+          <button type="button" class="act preset" data-x="7.44" data-y="2.60" data-a="30">斜め配置<small>鏡面前・30°</small></button>
+        </div>
+      </section>
+
+      <section class="card" aria-label="微調整">
+        <h2>微調整</h2>
+        <div class="field-grid">
+          <label class="field">左壁から（m）<input id="inX" type="number" step="0.1" min="-2" max="19"></label>
+          <label class="field">鏡面から（m）<input id="inY" type="number" step="0.1" min="-2" max="11"></label>
+          <label class="field">角度（°）<input id="inA" type="number" step="1" min="-180" max="180"></label>
+        </div>
+        <div style="margin-top:10px">
+          <div class="seg-label" style="margin-bottom:2px">回転（0°＝鍵盤が下向き）</div>
+          <input id="angRange" type="range" min="-180" max="180" step="1" aria-label="角度">
+          <div class="btn-row">
+            <button type="button" class="act rot" data-d="-15">−15°</button>
+            <button type="button" class="act rot" data-d="-1">−1°</button>
+            <button type="button" class="act rot" data-d="1">＋1°</button>
+            <button type="button" class="act rot" data-d="15">＋15°</button>
+            <button type="button" class="act rot" data-d="90">90°回す</button>
+          </div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="seg-label" style="margin-bottom:6px;text-align:center">10cmずつ移動</div>
+          <div class="nudge">
+            <span class="spacer"></span><button type="button" class="act nudge-btn" data-dx="0" data-dy="-0.1" aria-label="上へ">↑</button><span class="spacer"></span>
+            <button type="button" class="act nudge-btn" data-dx="-0.1" data-dy="0" aria-label="左へ">←</button>
+            <button type="button" class="act nudge-btn" data-dx="0" data-dy="0.1" aria-label="下へ">↓</button>
+            <button type="button" class="act nudge-btn" data-dx="0.1" data-dy="0" aria-label="右へ">→</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="表示と出力">
+        <h2>表示・出力</h2>
+        <div class="toggle-row">
+          <button type="button" class="act" id="tglBench" aria-pressed="true">ピアノ椅子</button>
+          <button type="button" class="act" id="tglFoot" aria-pressed="false">占有範囲 212×154</button>
+          <button type="button" class="act" id="tglSnap" aria-pressed="true">10cm／15°に吸着</button>
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button type="button" class="act primary" id="btnPng">画像を保存（PNG）</button>
+          <button type="button" class="act" id="btnCopy">位置をコピー</button>
+          <button type="button" class="act" id="btnReset">最初に戻す</button>
+        </div>
+        <p class="hint">PNGは利用計画書の「ピアノ位置」欄に貼れるよう、図面と位置情報を1枚にまとめて保存します。</p>
+      </section>
+
+      <section class="card" aria-label="図面について">
+        <h2>図面について</h2>
+        <ul class="notes">
+          <li>部屋の寸法・鏡面・入口（前室）・すのこ／靴箱は、利用のご案内（2025年10月発行）P32「リハーサル室1 平面図」と利用計画書「ピアノ位置」の図面に基づきます。前室は部屋の右壁の外側に張り出し、室内側・通路側（入口）とも両開き扉が東向きに開きます。すのこ・靴箱は入口側エリアの右壁沿い上部（前室の下）で、靴箱は縦に2つ並んでいます。扉の大きさは利用のご案内P32平面図で17.12mの寸法線に対する比率を測って合わせています。前室の両開き扉は室内側・通路側とも開口約1.9m（扉1枚約0.95m）で、青く描いた前室の外側（通路側）が入口です。また図面の右下、下壁の右端にある入口は約1.15mの1枚扉で、右壁側を軸に南側の通路へ開きます。扉は開きの弧と扉板を濃い線で描き、スマホでも分かるようにしています。</li>
+          <li>格子線は利用計画書「ピアノ位置」図面のガイド線をそのまま再現したもので、壁面パネルと鏡の枚数・位置の目安です。縦線は1.86m間隔で横8列（鏡8枚分）で、鏡面14.88mの右端には入口側エリアとの境として縦の区切り線を残しています。横線は上下端が狭い縦11段で、入口側のエリアには引かれていません。</li>
+          <li>ピアノはセミコンサート ヤマハ S6X #6522153、実寸 奥行212cm × 幅154cm を縮尺どおり描いています。鍵盤は白鍵と黒鍵の並びが分かるよう、区切り線を入れて描いています。</li>
+          <li>ピアノ椅子は 92cm × 35cm の目安で、鍵盤側に置いてピアノと一緒に移動・回転します。</li>
+          <li>壁までの距離は、ピアノと椅子を合わせた外形から測っています。</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var ROOM_W=17.12, ROOM_H=9.22, MIRROR_W=14.88;
+  var svg=document.getElementById('plan');
+  var pianoG=document.getElementById('pianoG');
+  var benchG=document.getElementById('benchG');
+  var state={x:7.44,y:2.35,a:0,bench:true,foot:false,snap:true};
+  var HOME={x:state.x,y:state.y,a:state.a};
+
+  /* ---- piano outline: footprint exactly 1.54 wide x 2.12 deep ---- */
+  /* Top-down grand piano, as in the 利用計画書 silhouette: straight
+     keyboard edge, straight spine (left, bass side) running to the tail,
+     and a bentside (right, treble side) that runs straight from the cheek,
+     scoops in with a concave waist around the middle, then converges
+     gently along the narrower tail lobe to a blunt rounded tail cap. */
+  var BODY="M -0.77 1.06 L 0.77 1.06 L 0.77 0.48 "+
+           "C 0.767 0.450 0.768 0.363 0.750 0.300 "+
+           "C 0.732 0.237 0.705 0.163 0.660 0.100 "+
+           "C 0.615 0.037 0.543 -0.023 0.480 -0.080 "+
+           "C 0.417 -0.137 0.333 -0.187 0.280 -0.240 "+
+           "C 0.227 -0.293 0.192 -0.343 0.160 -0.400 "+
+           "C 0.128 -0.457 0.110 -0.520 0.090 -0.580 "+
+           "C 0.070 -0.640 0.062 -0.707 0.040 -0.760 "+
+           "C 0.018 -0.813 0.003 -0.858 -0.040 -0.900 "+
+           "C -0.083 -0.942 -0.153 -0.983 -0.220 -1.010 "+
+           "C -0.287 -1.037 -0.372 -1.060 -0.440 -1.060 "+
+           "C -0.508 -1.060 -0.580 -1.038 -0.630 -1.010 "+
+           "C -0.680 -0.982 -0.717 -0.932 -0.740 -0.890 "+
+           "C -0.763 -0.848 -0.765 -0.782 -0.770 -0.760 "+
+           "L -0.77 1.06 Z";
+  document.getElementById('pianoBody').setAttribute('d',BODY);
+
+  /* ---- keys: coarse white-key dividing lines plus black keys in the
+         usual 2-3 grouping, inside the normal-depth keyboard band ---- */
+  (function(){
+    var g=document.getElementById('keys'), s='', i, x;
+    var whites=22, w=1.46/whites;
+    for(i=1;i<whites;i++){ x=-0.73+i*w;
+      s+='<line x1="'+x.toFixed(3)+'" y1="0.78" x2="'+x.toFixed(3)+'" y2="1.04" stroke="#4a5058" stroke-width="0.014"/>'; }
+    var pat=[1,1,0,1,1,1,0];
+    for(i=0;i<whites-1;i++){ if(pat[i%7]){ x=-0.73+(i+1)*w-0.016;
+      s+='<rect x="'+x.toFixed(3)+'" y="0.78" width="0.032" height="0.16" rx="0.006" fill="#000000"/>'; } }
+    g.innerHTML=s;
+  })();
+
+  /* ---- panel / mirror guide lines, as drawn in the 利用計画書「ピアノ位置」 plan ----
+     Vertical: 8 columns of 1.86m across the 14.88m mirror wall (8 mirrors).
+     Horizontal: 11 rows down the 9.22m depth, narrow rows at both ends.
+     The grid stops at the mirror's right edge; the entrance strip stays blank. */
+  (function(){
+    var g=document.getElementById('gridLines'), s='', i, x;
+    for(i=1;i<8;i++){ x=(MIRROR_W/8*i).toFixed(2);
+      s+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+ROOM_H+'" stroke="#5f6b77" stroke-width="0.06"/>'; }
+    var rows=[0.60,1.50,2.38,3.28,4.18,5.07,5.96,6.86,7.75,8.64];
+    rows.forEach(function(y){
+      s+='<line x1="0" y1="'+y+'" x2="'+MIRROR_W+'" y2="'+y+'" stroke="#5f6b77" stroke-width="0.06"/>';
+    });
+    g.innerHTML=s;
+    var t='', ticks=document.getElementById('mirrorTicks');
+    for(i=1;i<8;i++){ x=(MIRROR_W/8*i).toFixed(2);
+      t+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="0.30"/>'; }
+    if(ticks) ticks.innerHTML=t;
+  })();
+
+  function normAngle(a){ a=((a+180)%360+360)%360-180; return a=== -180?180:a; }
+  function fmtM(v){ return (Math.round(v*100)/100).toFixed(2); }
+  function dirLabel(a){
+    var dirs=['下','左下','左','左上','上（鏡面側）','右上','右','右下'];
+    var idx=Math.round(((a%360)+360)%360/45)%8;
+    return dirs[idx];
+  }
+  function corners(){
+    var rad=state.a*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+    var pts=[[-0.77,-1.06],[0.77,-1.06],[0.77,1.06],[-0.77,1.06]];
+    if(state.bench) pts=pts.concat([[-0.46,1.24],[0.46,1.24],[0.46,1.59],[-0.46,1.59]]);
+    return pts.map(function(p){
+      return {x:state.x+p[0]*cos-p[1]*sin, y:state.y+p[0]*sin+p[1]*cos};
+    });
+  }
+
+  var els={
+    roX:document.getElementById('roX'), roY:document.getElementById('roY'),
+    roDir:document.getElementById('roDir'), roAng:document.getElementById('roAng'),
+    walls:document.getElementById('walls'), status:document.getElementById('status'),
+    inX:document.getElementById('inX'), inY:document.getElementById('inY'),
+    inA:document.getElementById('inA'), angRange:document.getElementById('angRange')
+  };
+
+  function render(){
+    pianoG.setAttribute('transform','translate('+state.x+' '+state.y+') rotate('+state.a+')');
+    benchG.style.display=state.bench?'':'none';
+    document.getElementById('footprint').setAttribute('opacity',state.foot?'1':'0');
+    els.roX.innerHTML=fmtM(state.x)+' <small>m</small>';
+    els.roY.innerHTML=fmtM(state.y)+' <small>m</small>';
+    els.roDir.textContent=dirLabel(state.a);
+    els.roAng.innerHTML=Math.round(state.a)+' <small>°</small>';
+    if(document.activeElement!==els.inX) els.inX.value=fmtM(state.x);
+    if(document.activeElement!==els.inY) els.inY.value=fmtM(state.y);
+    if(document.activeElement!==els.inA) els.inA.value=Math.round(state.a);
+    els.angRange.value=Math.round(state.a);
+
+    var cs=corners();
+    var minX=Math.min.apply(null,cs.map(function(p){return p.x;}));
+    var maxX=Math.max.apply(null,cs.map(function(p){return p.x;}));
+    var minY=Math.min.apply(null,cs.map(function(p){return p.y;}));
+    var maxY=Math.max.apply(null,cs.map(function(p){return p.y;}));
+    var d={left:minX,right:ROOM_W-maxX,top:minY,bottom:ROOM_H-maxY};
+    function wallRow(label,v){
+      var neg=v<-0.001;
+      return '<div><span>'+label+'</span><b class="'+(neg?'neg':'')+'">'+
+        (neg?'はみ出し '+Math.round(-v*100)+'cm':Math.round(v*100)+'cm')+'</b></div>';
+    }
+    els.walls.innerHTML=
+      wallRow('左壁まで',d.left)+wallRow('入口側まで',d.right)+
+      wallRow('鏡面まで',d.top)+wallRow('下壁まで',d.bottom);
+
+    var msgs=[], level='ok';
+    if(d.left<-0.001||d.right<-0.001||d.top<-0.001||d.bottom<-0.001){
+      level='warn'; msgs.push('⚠ ピアノ（椅子含む）が壁からはみ出しています。');
+    }
+    if(maxX>MIRROR_W+0.001 && level!=='warn'){
+      level='caution'; msgs.push('入口側のエリア（鏡面の右側）にかかっています。前室・右下の入口の扉や靴箱の前をふさがないか確認してください。');
+    }
+    if(minY<0.25 && d.top>=-0.001){
+      if(level==='ok') level='caution';
+      msgs.push('鏡面にとても近い位置です（'+Math.max(0,Math.round(minY*100))+'cm）。');
+    }
+    if(!msgs.length) msgs.push('✓ 壁に当たらず配置できます。');
+    els.status.className='status '+level;
+    els.status.textContent=msgs.join(' ');
+    return {minX:minX,maxX:maxX,minY:minY,maxY:maxY};
+  }
+
+  function setPos(x,y,a){
+    state.x=x; state.y=y; state.a=normAngle(a); render();
+  }
+
+  /* ---- pointer interaction ---- */
+  var VB_HOME={x:-1.55,y:-1.75,w:21.95,h:13.35};
+  var vb={x:VB_HOME.x,y:VB_HOME.y,w:VB_HOME.w,h:VB_HOME.h};
+  function applyVB(){ svg.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h); }
+  function toSVG(evt){
+    var pt=new DOMPoint(evt.clientX,evt.clientY);
+    var m=svg.getScreenCTM(); if(!m) return {x:0,y:0};
+    var p=pt.matrixTransform(m.inverse()); return {x:p.x,y:p.y};
+  }
+  var drag=null; var pointers={};
+  function pinchDist(){
+    var ids=Object.keys(pointers); if(ids.length<2) return 0;
+    var a=pointers[ids[0]], b=pointers[ids[1]];
+    return Math.hypot(a.x-b.x,a.y-b.y);
+  }
+  svg.addEventListener('pointerdown',function(evt){
+    pointers[evt.pointerId]={x:evt.clientX,y:evt.clientY};
+    svg.setPointerCapture(evt.pointerId);
+    if(Object.keys(pointers).length===2){
+      drag={mode:'pinch',d0:pinchDist(),vb0:{x:vb.x,y:vb.y,w:vb.w,h:vb.h},
+            c:toSVG({clientX:(Object.values(pointers)[0].x+Object.values(pointers)[1].x)/2,
+                     clientY:(Object.values(pointers)[0].y+Object.values(pointers)[1].y)/2})};
+      return;
+    }
+    var p=toSVG(evt);
+    var inHandle=evt.target.closest && evt.target.closest('#rotHandle');
+    var inPiano=evt.target.closest && evt.target.closest('#pianoG');
+    if(inHandle) drag={mode:'rotate'};
+    else if(inPiano) drag={mode:'move',dx:state.x-p.x,dy:state.y-p.y};
+    else drag={mode:'pan',sx:evt.clientX,sy:evt.clientY,vb0:{x:vb.x,y:vb.y,w:vb.w,h:vb.h}};
+    evt.preventDefault();
+  });
+  svg.addEventListener('pointermove',function(evt){
+    if(pointers[evt.pointerId]) pointers[evt.pointerId]={x:evt.clientX,y:evt.clientY};
+    if(!drag) return;
+    if(drag.mode==='pinch'){
+      var d=pinchDist(); if(!d||!drag.d0) return;
+      var scale=Math.min(4,Math.max(0.35,drag.d0/d));
+      var w=VB_HOME.w*scale, h=VB_HOME.h*scale;
+      vb.w=w; vb.h=h;
+      vb.x=drag.c.x-(drag.c.x-drag.vb0.x)*(w/drag.vb0.w);
+      vb.y=drag.c.y-(drag.c.y-drag.vb0.y)*(h/drag.vb0.h);
+      clampVB(); applyVB(); return;
+    }
+    var p=toSVG(evt);
+    if(drag.mode==='move'){
+      var x=p.x+drag.dx, y=p.y+drag.dy;
+      if(state.snap){ x=Math.round(x*10)/10; y=Math.round(y*10)/10; }
+      setPos(x,y,state.a);
+    }else if(drag.mode==='rotate'){
+      var fx=-(p.x-state.x), fy=-(p.y-state.y);
+      if(Math.hypot(fx,fy)<0.05) return;
+      var a=Math.atan2(-fx,fy)*180/Math.PI;
+      if(state.snap) a=Math.round(a/15)*15;
+      setPos(state.x,state.y,a);
+    }else if(drag.mode==='pan'){
+      var rect=svg.getBoundingClientRect();
+      var scale=Math.max(vb.w/rect.width, vb.h/rect.height);
+      vb.x=drag.vb0.x-(evt.clientX-drag.sx)*scale;
+      vb.y=drag.vb0.y-(evt.clientY-drag.sy)*scale;
+      clampVB(); applyVB();
+    }
+  });
+  function endPointer(evt){
+    delete pointers[evt.pointerId];
+    if(Object.keys(pointers).length===0) drag=null;
+    else if(drag&&drag.mode==='pinch') drag=null;
+  }
+  svg.addEventListener('pointerup',endPointer);
+  svg.addEventListener('pointercancel',endPointer);
+  function clampVB(){
+    vb.w=Math.min(VB_HOME.w,Math.max(4,vb.w)); vb.h=vb.w*VB_HOME.h/VB_HOME.w;
+    vb.x=Math.min(VB_HOME.x+VB_HOME.w-2,Math.max(VB_HOME.x-vb.w+2,vb.x));
+    vb.y=Math.min(VB_HOME.y+VB_HOME.h-2,Math.max(VB_HOME.y-vb.h+2,vb.y));
+  }
+  function zoom(factor){
+    var cx=state.x, cy=state.y;
+    var w=Math.min(VB_HOME.w,Math.max(4,vb.w*factor));
+    var h=w*VB_HOME.h/VB_HOME.w;
+    vb.x=cx-(cx-vb.x)*(w/vb.w); vb.y=cy-(cy-vb.y)*(h/vb.h);
+    vb.w=w; vb.h=h; clampVB(); applyVB();
+  }
+  document.getElementById('zoomIn').addEventListener('click',function(){zoom(0.65);});
+  document.getElementById('zoomOut').addEventListener('click',function(){zoom(1.5);});
+  document.getElementById('zoomReset').addEventListener('click',function(){
+    vb={x:VB_HOME.x,y:VB_HOME.y,w:VB_HOME.w,h:VB_HOME.h}; applyVB();
+  });
+  svg.addEventListener('wheel',function(evt){
+    evt.preventDefault(); zoom(evt.deltaY<0?0.85:1.18);
+  },{passive:false});
+
+  /* ---- controls ---- */
+  document.querySelectorAll('.preset').forEach(function(b){
+    b.addEventListener('click',function(){
+      setPos(parseFloat(b.dataset.x),parseFloat(b.dataset.y),parseFloat(b.dataset.a));
+    });
+  });
+  document.querySelectorAll('.rot').forEach(function(b){
+    b.addEventListener('click',function(){ setPos(state.x,state.y,state.a+parseFloat(b.dataset.d)); });
+  });
+  document.querySelectorAll('.nudge-btn').forEach(function(b){
+    b.addEventListener('click',function(){
+      setPos(Math.round((state.x+parseFloat(b.dataset.dx))*100)/100,
+             Math.round((state.y+parseFloat(b.dataset.dy))*100)/100,state.a);
+    });
+  });
+  els.angRange.addEventListener('input',function(){ setPos(state.x,state.y,parseFloat(els.angRange.value)); });
+  [['inX','x'],['inY','y'],['inA','a']].forEach(function(pair){
+    els[pair[0]].addEventListener('change',function(){
+      var v=parseFloat(els[pair[0]].value); if(isNaN(v)) { render(); return; }
+      var n={x:state.x,y:state.y,a:state.a}; n[pair[1]]=v; setPos(n.x,n.y,n.a);
+    });
+  });
+  function toggle(id,key){
+    var b=document.getElementById(id);
+    b.addEventListener('click',function(){
+      state[key]=!state[key]; b.setAttribute('aria-pressed',String(state[key])); render();
+    });
+  }
+  toggle('tglBench','bench'); toggle('tglFoot','foot'); toggle('tglSnap','snap');
+  document.getElementById('btnReset').addEventListener('click',function(){
+    setPos(HOME.x,HOME.y,HOME.a);
+    vb={x:VB_HOME.x,y:VB_HOME.y,w:VB_HOME.w,h:VB_HOME.h}; applyVB();
+  });
+
+  /* ---- summary / export ---- */
+  function summaryText(){
+    var cs=corners();
+    var minX=Math.min.apply(null,cs.map(function(p){return p.x;}));
+    var maxX=Math.max.apply(null,cs.map(function(p){return p.x;}));
+    var minY=Math.min.apply(null,cs.map(function(p){return p.y;}));
+    var maxY=Math.max.apply(null,cs.map(function(p){return p.y;}));
+    return 'リハーサル室1 ピアノ位置（ヤマハ S6X #6522153）\n'+
+      '中心：左壁から '+fmtM(state.x)+'m／鏡面（上壁）から '+fmtM(state.y)+'m\n'+
+      '鍵盤の向き：'+dirLabel(state.a)+'（'+Math.round(state.a)+'°、0°＝鍵盤が下向き）\n'+
+      '壁まで（椅子含む）：左 '+Math.round(minX*100)+'cm／右（入口側） '+Math.round((ROOM_W-maxX)*100)+
+      'cm／鏡面 '+Math.round(minY*100)+'cm／下 '+Math.round((ROOM_H-maxY)*100)+'cm';
+  }
+  var toast=document.getElementById('toast'), toastTimer=null;
+  function showToast(msg){
+    toast.textContent=msg; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){toast.classList.remove('show');},2600);
+  }
+  document.getElementById('btnCopy').addEventListener('click',function(){
+    var text=summaryText();
+    function done(){ showToast('位置情報をコピーしました'); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){fallback();});
+    }else fallback();
+    function fallback(){
+      var ta=document.createElement('textarea'); ta.value=text;
+      ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+      ta.select(); try{document.execCommand('copy'); done();}catch(e){ showToast('コピーできませんでした'); }
+      document.body.removeChild(ta);
+    }
+  });
+  document.getElementById('btnPng').addEventListener('click',function(){
+    var clone=svg.cloneNode(true);
+    clone.setAttribute('xmlns','https://urldefense.com/v3/__http://www.w3.org/2000/svg__;!!OqGo6arW-A7Q!Yj7mYZvxiFz_1d0_JH9a-3IwyTmec0yFsYa00bjDggFq0fYCg4rOkEjpsMCOjDz4T_4vkSLkPfzMQWi3Ha0qdULcpQ$ ');
+    clone.setAttribute('viewBox',VB_HOME.x+' '+VB_HOME.y+' '+VB_HOME.w+' '+VB_HOME.h);
+    clone.setAttribute('width','1960'); clone.setAttribute('height','1192');
+    var handle=clone.querySelector('#rotHandle'); if(handle) handle.remove();
+    var xml=new XMLSerializer().serializeToString(clone);
+    var img=new Image();
+    img.onload=function(){
+      var W=2048,H=1520;
+      var canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+      var ctx=canvas.getContext('2d');
+      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#1c2430';
+      ctx.font='bold 54px sans-serif';
+      ctx.fillText('リハーサル室1　ピアノ位置',56,78);
+      ctx.font='36px sans-serif'; ctx.fillStyle='#5b6774';
+      ctx.fillText('ヤマハ S6X #6522153（セミコンサート 212cm × 154cm）',56,132);
+      ctx.drawImage(img,44,158,1960,1192);
+      ctx.fillStyle='#1c2430'; ctx.font='34px sans-serif';
+      var lines=summaryText().split('\n').slice(1);
+      lines.forEach(function(line,i){ ctx.fillText(line,56,1386+i*46); });
+      canvas.toBlob(function(blob){
+        if(!blob){ showToast('画像を作成できませんでした'); return; }
+        var url=URL.createObjectURL(blob);
+        var a=document.createElement('a');
+        a.href=url; a.download='リハーサル室1_ピアノ位置.png';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){URL.revokeObjectURL(url);},4000);
+        showToast('PNGを保存しました');
+      },'image/png');
+    };
+    img.onerror=function(){ showToast('画像を作成できませんでした'); };
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
